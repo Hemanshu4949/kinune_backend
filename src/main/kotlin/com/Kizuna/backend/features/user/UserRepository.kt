@@ -13,4 +13,8 @@ interface UserRepository : JpaRepository<UserEntity, UUID> {
     
     // Standard lookup
     fun findByUsernameIgnoreCase(username: String): Optional<UserEntity>
+
+    // Query all registered users excluding current user
+    @org.springframework.data.jpa.repository.Query("SELECT u FROM UserEntity u WHERE u.id != :currentUserId ORDER BY u.username ASC")
+    fun findAllByIdNot(@org.springframework.data.repository.query.Param("currentUserId") currentUserId: UUID): List<UserEntity>
 }
