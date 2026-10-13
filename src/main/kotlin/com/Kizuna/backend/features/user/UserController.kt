@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.CrossOrigin
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -50,10 +51,23 @@ class UserController(
         return ResponseEntity.ok(user)
     }
 
-    @PutMapping("/{id}/fcm-token")
-    fun updateFcmToken(@PathVariable id: UUID, @RequestBody payload: Map<String, String>): ResponseEntity<Void> {
-        val token = payload["token"] ?: return ResponseEntity.badRequest().build()
-        userService.updateFcmToken(id, token)
+    @PostMapping("/{id}/fcm-token")
+    fun registerFcmToken(
+        @PathVariable id: UUID,
+        @RequestBody payload: Map<String, String>
+    ): ResponseEntity<Void> {
+        val token = payload["token"] ?: payload["fcmToken"] ?: payload["fcm_token"]
+            ?: return ResponseEntity.badRequest().build()
+        if (token.isBlank()) return ResponseEntity.badRequest().build()
+        userService.updateFcmToken(id, token.trim())
         return ResponseEntity.ok().build()
+    }
+
+    @PutMapping("/{id}/fcm-token")
+    fun updateFcmToken(
+        @PathVariable id: UUID,
+        @RequestBody payload: Map<String, String>
+    ): ResponseEntity<Void> {
+        return registerFcmToken(id, payload)
     }
 }

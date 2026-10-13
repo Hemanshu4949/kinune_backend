@@ -9,6 +9,7 @@ CREATE TABLE users (
     display_name TEXT NOT NULL, 
     avatar_url TEXT, 
     bio TEXT,
+    fcm_token VARCHAR(255),
     is_active BOOLEAN NOT NULL DEFAULT TRUE, 
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
     last_seen_at TIMESTAMPTZ, 
@@ -25,6 +26,7 @@ CREATE UNIQUE INDEX idx_users_email_lower ON users (lower(email)) WHERE email IS
 CREATE UNIQUE INDEX idx_users_phone ON users (phone_number) WHERE phone_number IS NOT NULL;
 CREATE INDEX idx_users_display_name ON users (display_name);
 CREATE INDEX idx_users_last_seen ON users (last_seen_at DESC NULLS LAST);
+CREATE INDEX idx_users_fcm_token ON users (fcm_token) WHERE fcm_token IS NOT NULL;
 
 CREATE OR REPLACE FUNCTION update_updated_at_column() RETURNS TRIGGER AS $$
 BEGIN NEW.updated_at = clock_timestamp(); RETURN NEW; END; $$ LANGUAGE plpgsql;

@@ -54,14 +54,22 @@ class ChatService(
 
     @Transactional
     fun getOrCreateDirectChat(userA: UUID, userB: UUID): UUID {
-        // 1. Prevent duplicate 1-on-1 rooms
-        val existingChat = chatRepository.findDirectChatBetweenUsers(userA, userB)
-        if (existingChat.isPresent) {
-            return existingChat.get().id
+        if (userA == userB) {
+            throw IllegalArgumentException("Cannot create a direct chat with yourself.")
+        }
+
+        if (!userRepository.existsById(userA)) {
+            throw IllegalArgumentException("Initiating user does not exist.")
         }
 
         if (!userRepository.existsById(userB)) {
             throw IllegalArgumentException("Target user does not exist.")
+        }
+
+        // 1. Prevent duplicate 1-on-1 rooms
+        val existingChat = chatRepository.findDirectChatBetweenUsers(userA, userB)
+        if (existingChat.isPresent) {
+            return existingChat.get().id
         }
 
         // 2. Create the Chat room (title and avatar left null for DIRECT)

@@ -13,6 +13,7 @@ interface ChatRepository : JpaRepository<ChatEntity, UUID> {
         JOIN chat_participants cp1 ON c.id = cp1.chat_id
         JOIN chat_participants cp2 ON c.id = cp2.chat_id
         WHERE c.type = 'DIRECT' AND cp1.user_id = :userA AND cp2.user_id = :userB
+        LIMIT 1
     """, nativeQuery = true)
     fun findDirectChatBetweenUsers(@Param("userA") userA: UUID, @Param("userB") userB: UUID): Optional<ChatEntity>
 

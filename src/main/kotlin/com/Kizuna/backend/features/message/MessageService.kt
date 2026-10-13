@@ -44,13 +44,19 @@ class MessageService(
                 val sender = userRepository.findById(currentUserId).orElse(null)
                 val senderName = sender?.displayName ?: "Someone"
                 
-                participants.forEach { participant ->
-                    if (participant.userId != currentUserId) {
-                        val recipient = userRepository.findById(participant.userId).orElse(null)
-                        recipient?.fcmToken?.let { token ->
-                            val preview = payload.content ?: "Sent an attachment"
-                            pushNotificationService.sendChatNotification(token, senderName, preview, payload.chatId.toString())
-                        }
+                val preview = payload.content?.takeIf { it.isNotBlank() } ?: when (payload.type) {
+                    MessageType.IMAGE -> "📷 Photo"
+                    MessageType.VIDEO -> "🎥 Video"
+                    MessageType.AUDIO -> "🎵 Voice message"
+                    MessageType.DOCUMENT -> "📄 Document"
+                    else -> "Sent an attachment"
+                }
+
+                val recipientIds = participants.filter { it.userId != currentUserId }.map { it.userId }
+                val recipients = userRepository.findAllById(recipientIds)
+                recipients.forEach { recipient ->
+                    recipient.fcmToken?.takeIf { it.isNotBlank() }?.let { token ->
+                        pushNotificationService.sendChatNotification(token, senderName, preview, payload.chatId.toString())
                     }
                 }
             } catch (e: Exception) {

@@ -42,3 +42,8 @@ out/
 !*.example
 .DS_Store
 Thumbs.db
+
+### Firebase & Cloud Credentials ###
+serviceAccountKey.json
+*firebase*.json
+*-credentials.json

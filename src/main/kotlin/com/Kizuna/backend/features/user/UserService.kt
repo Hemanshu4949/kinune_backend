@@ -36,6 +36,7 @@ class UserService(
     private fun UserEntity.toSummaryDto() = UserSummaryDto(
         id = id ?: throw IllegalStateException("User ID cannot be null"),
         username = username,
+        displayName = displayName,
         avatarUrl = avatarUrl
     )
 
