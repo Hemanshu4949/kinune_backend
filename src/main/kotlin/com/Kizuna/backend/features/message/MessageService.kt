@@ -34,7 +34,7 @@ class MessageService(
         )
 
         val savedMessage = messageRepository.save(message)
-        val messageDto = MessageDto.fromEntity(savedMessage, currentUserId, mediaStorageService)
+        val messageDto = MessageDto.fromEntity(savedMessage, currentUserId, mediaStorageService, payload.clientTempId)
 
         messagingTemplate.convertAndSend("/topic/chat.${payload.chatId}", messageDto)
         

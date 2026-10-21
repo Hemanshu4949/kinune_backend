@@ -4,13 +4,7 @@ import com.kizuna.backend.features.chat.ChatService
 import com.kizuna.backend.features.chat.dto.ChatSummaryDto
 import com.kizuna.backend.features.chat.dto.CreateGroupPayload
 import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.CrossOrigin
-import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PostMapping
-import org.springframework.web.bind.annotation.RequestBody
-import org.springframework.web.bind.annotation.RequestMapping
-import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.bind.annotation.*
 import java.util.UUID
 
 @RestController
@@ -49,18 +43,37 @@ class ChatController(
         return ResponseEntity.ok(mapOf("chatId" to chatId))
     }
 
-    @org.springframework.web.bind.annotation.PutMapping("/{chatId}/read-receipt")
+    @PutMapping("/{chatId}/read-receipt")
     fun updateReadReceipt(
-        @org.springframework.web.bind.annotation.PathVariable chatId: UUID,
+        @PathVariable chatId: UUID,
         @RequestParam currentUserId: UUID,
         @RequestBody payload: ReadReceiptPayload
     ): ResponseEntity<Void> {
-        chatService.updateReadReceipt(chatId, currentUserId, payload.lastSeenMessageId)
+        val rawMessageId = payload.lastSeenMessageId?.trim()
+
+        // Gracefully ignore temporary optimistic UI IDs (e.g., "temp_12345") or blank IDs
+        if (rawMessageId.isNullOrBlank() || rawMessageId.startsWith("temp_")) {
+            return ResponseEntity.ok().build()
+        }
+
+        // Gracefully handle unparseable UUID strings without throwing 500 error
+        val messageUuid = runCatching { UUID.fromString(rawMessageId) }.getOrNull()
+            ?: return ResponseEntity.ok().build()
+
+        try {
+            chatService.updateReadReceipt(chatId, currentUserId, messageUuid)
+        } catch (e: IllegalArgumentException) {
+            // Silently handle if message does not exist or user is not a participant
+            return ResponseEntity.ok().build()
+        }
+
         return ResponseEntity.ok().build()
     }
 }
 
 data class ReadReceiptPayload(
-    val lastSeenMessageId: UUID
-)
+    val lastSeenMessageId: String? = null
+) {
+    constructor(uuid: UUID) : this(uuid.toString())
+}
 

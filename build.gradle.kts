@@ -33,7 +33,7 @@ dependencies {
     // Firebase Admin SDK for Push Notifications
     implementation("com.google.firebase:firebase-admin:9.2.0")
     
-    runtimeOnly("org.postgresql:postgresql")
+    implementation("org.postgresql:postgresql")
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit5")
 }

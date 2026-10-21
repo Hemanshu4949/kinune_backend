@@ -6,8 +6,9 @@ import java.util.UUID
 data class SendMessagePayload(
     val chatId: UUID,
     val senderId: UUID,
-    val type: MessageType?,
-    val content: String?,
-    val mediaUrl: String?,
-    val metadata: Map<String, Any>?
+    val type: MessageType? = null,
+    val content: String? = null,
+    val mediaUrl: String? = null,
+    val metadata: Map<String, Any>? = null,
+    val clientTempId: String? = null
 )

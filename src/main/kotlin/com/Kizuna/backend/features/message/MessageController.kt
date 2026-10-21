@@ -1,19 +1,23 @@
 package com.kizuna.backend.features.message
 
 import com.kizuna.backend.features.chat.ChatService
+import com.kizuna.backend.features.message.dto.MessageAckDto
 import com.kizuna.backend.features.message.dto.MessageDto
 import com.kizuna.backend.features.message.dto.PaginatedMessagesResponse
 import com.kizuna.backend.features.message.dto.SendMessagePayload
 import org.springframework.http.ResponseEntity
 import org.springframework.messaging.handler.annotation.MessageMapping
 import org.springframework.messaging.handler.annotation.Payload
+import org.springframework.messaging.simp.SimpMessagingTemplate
+import org.springframework.messaging.simp.annotation.SendToUser
 import org.springframework.web.bind.annotation.*
 import java.util.UUID
 
 @RestController
 class MessageController(
     private val messageService: MessageService,
-    private val chatService: ChatService // Injected to trigger watermark resets during history fetch
+    private val chatService: ChatService, // Injected to trigger watermark resets during history fetch
+    private val messagingTemplate: SimpMessagingTemplate
 ) {
 
     // 1. REST: Fetch Message History via Keyset Pagination
@@ -41,8 +45,25 @@ class MessageController(
 
     // 3. WEBSOCKET: Real-Time STOMP endpoint
     @MessageMapping("/chat.sendMessage")
-    fun handleWebSocketMessage(@Payload payload: SendMessagePayload) {
+    @SendToUser("/queue/messages.ack")
+    fun handleWebSocketMessage(@Payload payload: SendMessagePayload): MessageAckDto {
         // Processes the message, generates UUIDv7, saves to DB, and broadcasts via SimpMessagingTemplate
-        messageService.sendMessage(payload, payload.senderId)
+        val savedMessage = messageService.sendMessage(payload, payload.senderId)
+        val ackDto = MessageAckDto(
+            clientTempId = payload.clientTempId,
+            realId = savedMessage.id,
+            status = "SENT",
+            createdAt = savedMessage.createdAt
+        )
+        try {
+            messagingTemplate.convertAndSendToUser(
+                payload.senderId.toString(),
+                "/queue/messages.ack",
+                ackDto
+            )
+        } catch (_: Exception) {
+            // Ignored; @SendToUser provides primary session-bound delivery
+        }
+        return ackDto
     }
 }

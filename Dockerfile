@@ -1,30 +1,23 @@
-# Stage 1: Build the application executable JAR
-FROM eclipse-temurin:17-jdk-alpine AS builder
+FROM eclipse-temurin:17-jdk-alpine
 
 WORKDIR /app
 
-# Copy Gradle wrapper and configuration files first to optimize Docker layer caching
+# Copy Gradle wrapper and configuration files
 COPY gradlew .
 COPY gradle/ gradle/
 COPY build.gradle.kts settings.gradle ./
 
-# Grant execution rights on the Gradle wrapper
+# Ensure execution permissions on the Gradle wrapper
 RUN chmod +x gradlew
 
-# Copy source code and build the production bootJar executable (disabling tests for fast container builds)
+# Copy application source code
 COPY src/ src/
-RUN ./gradlew bootJar --no-daemon -x test
 
-# Stage 2: Lightweight runtime image
-FROM eclipse-temurin:17-jre-alpine AS runtime
+# Build the application executable during Render's build phase
+RUN ./gradlew build -x test
 
-WORKDIR /app
-
-# Copy the compiled app.jar from the builder stage
-COPY --from=builder /app/build/libs/app.jar /app.jar
-
-# Expose HTTP port (defaults to 8080 or PORT env var in cloud PaaS platforms)
+# Document the default network port
 EXPOSE 8080
 
-# Configure JVM entrypoint for fast container startup
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app.jar"]
+# Execute with constrained JVM memory limits to prevent OOM on Render free tier (512MB RAM)
+CMD ["sh", "-c", "java -Xmx300m -XX:+UseContainerSupport -jar build/libs/*.jar"]

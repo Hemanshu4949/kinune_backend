@@ -6,14 +6,14 @@ spring:
     name: kizuna-backend
 
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/kizuna_db}
-    username: ${DATABASE_USER:kizuna_user}
-    password: ${DATABASE_PASS:kizuna_password}
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
     show-sql: false
     properties:
       hibernate:
