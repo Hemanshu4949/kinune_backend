@@ -33,7 +33,7 @@ class UserEntity(
     @Column(name = "bio")
     var bio: String? = null,
 
-    @Column(name = "fcm_token")
+    @Column(name = "fcm_token", columnDefinition = "TEXT")
     var fcmToken: String? = null,
 
     @Column(name = "is_active", nullable = false)

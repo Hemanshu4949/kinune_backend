@@ -127,7 +127,7 @@ class ChatService(
                     hasMoreOlder = older.size > olderLimit
                     hasMoreNewer = newer.size > newerLimit
                     
-                    val olderList = older.take(olderLimit).reversed()
+                    val olderList = older.take(olderLimit)
                     val newerList = newer.take(newerLimit)
                     // Ensure the target message is included in olderList if we used <=, but since we used <= it might be the first element.
                     // Wait, we defined findOlderMessages as <= in the previous step, so it INCLUDES the target message.

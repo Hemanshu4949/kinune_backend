@@ -45,4 +45,10 @@ class UserService(
         user.fcmToken = token
         userRepository.save(user)
     }
+
+    fun removeFcmToken(userId: UUID) {
+        val user = userRepository.findById(userId).orElseThrow { IllegalArgumentException("User not found") }
+        user.fcmToken = null
+        userRepository.save(user)
+    }
 }

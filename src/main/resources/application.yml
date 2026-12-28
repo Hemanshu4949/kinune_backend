@@ -37,3 +37,7 @@ backblaze:
     bucket-name: ${B2_BUCKET_NAME:kizuna-bucket}
     endpoint: ${B2_ENDPOINT:https://s3.us-east-005.backblazeb2.com}
     region: ${B2_REGION:us-east-1}
+
+firebase:
+  credentials: ${FIREBASE_CREDENTIALS:}
+  credentials-path: ${FIREBASE_CREDENTIALS_PATH:}

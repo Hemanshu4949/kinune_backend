@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 import java.util.UUID
 
+import org.slf4j.LoggerFactory
 import java.util.concurrent.CompletableFuture
 
 @Service
@@ -18,8 +19,10 @@ class MessageService(
     private val mediaStorageService: com.kizuna.backend.features.chat.MediaStorageService,
     private val chatParticipantRepository: com.kizuna.backend.features.chat.Repository.ChatParticipantRepository,
     private val userRepository: com.kizuna.backend.features.user.UserRepository,
-    private val pushNotificationService: com.kizuna.backend.features.notification.PushNotificationService
+    private val fcmNotificationService: com.kizuna.backend.features.notification.FcmNotificationService
 ) {
+    private val logger = LoggerFactory.getLogger(MessageService::class.java)
+
     @Transactional
     fun sendMessage(payload: SendMessagePayload, currentUserId: UUID): MessageDto {
         val message = MessageEntity(
@@ -36,8 +39,10 @@ class MessageService(
         val savedMessage = messageRepository.save(message)
         val messageDto = MessageDto.fromEntity(savedMessage, currentUserId, mediaStorageService, payload.clientTempId)
 
+        // WebSocket broadcast for active UI subscribers
         messagingTemplate.convertAndSend("/topic/chat.${payload.chatId}", messageDto)
         
+        // Asynchronous silent FCM data push for background sync
         CompletableFuture.runAsync {
             try {
                 val participants = chatParticipantRepository.findParticipantsForChats(listOf(payload.chatId))
@@ -53,14 +58,16 @@ class MessageService(
                 }
 
                 val recipientIds = participants.filter { it.userId != currentUserId }.map { it.userId }
-                val recipients = userRepository.findAllById(recipientIds)
-                recipients.forEach { recipient ->
-                    recipient.fcmToken?.takeIf { it.isNotBlank() }?.let { token ->
-                        pushNotificationService.sendChatNotification(token, senderName, preview, payload.chatId.toString())
-                    }
+                if (recipientIds.isNotEmpty()) {
+                    fcmNotificationService.sendSilentPushToUsers(
+                        userIds = recipientIds,
+                        chatId = payload.chatId.toString(),
+                        senderName = senderName,
+                        preview = preview
+                    )
                 }
             } catch (e: Exception) {
-                // Ignore background task errors to not crash
+                logger.error("Failed to dispatch background silent push for chatId: ${payload.chatId}", e)
             }
         }
 

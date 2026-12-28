@@ -4,6 +4,7 @@ import com.kizuna.backend.features.user.dto.UserDto
 import com.kizuna.backend.features.user.dto.UserSummaryDto
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.CrossOrigin
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -69,5 +70,33 @@ class UserController(
         @RequestBody payload: Map<String, String>
     ): ResponseEntity<Void> {
         return registerFcmToken(id, payload)
+    }
+
+    @PostMapping("/token")
+    fun upsertToken(
+        @RequestBody payload: Map<String, String>,
+        principal: Principal?
+    ): ResponseEntity<Map<String, Any>> {
+        val userIdStr = payload["userId"] ?: payload["user_id"] ?: principal?.name
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "userId is required"))
+        val userId = runCatching { UUID.fromString(userIdStr) }.getOrNull()
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "Invalid userId UUID"))
+
+        val token = payload["token"] ?: payload["fcmToken"] ?: payload["fcm_token"] 
+            ?: payload["deviceToken"] ?: payload["device_token"]
+            ?: return ResponseEntity.badRequest().body(mapOf("error" to "token is required"))
+
+        if (token.isBlank()) {
+            return ResponseEntity.badRequest().body(mapOf("error" to "token cannot be blank"))
+        }
+
+        userService.updateFcmToken(userId, token.trim())
+        return ResponseEntity.ok(mapOf("success" to true, "message" to "Token upserted successfully"))
+    }
+
+    @DeleteMapping("/{id}/fcm-token")
+    fun removeFcmToken(@PathVariable id: UUID): ResponseEntity<Void> {
+        userService.removeFcmToken(id)
+        return ResponseEntity.noContent().build()
     }
 }

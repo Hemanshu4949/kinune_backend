@@ -9,7 +9,7 @@ CREATE TABLE users (
     display_name TEXT NOT NULL, 
     avatar_url TEXT, 
     bio TEXT,
-    fcm_token VARCHAR(255),
+    fcm_token TEXT,
     is_active BOOLEAN NOT NULL DEFAULT TRUE, 
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
     last_seen_at TIMESTAMPTZ, 

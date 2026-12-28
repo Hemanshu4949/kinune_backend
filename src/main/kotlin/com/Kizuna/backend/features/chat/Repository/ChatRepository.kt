@@ -32,9 +32,14 @@ interface ChatRepository : JpaRepository<ChatEntity, UUID> {
             (
                 SELECT COUNT(m.id) 
                 FROM messages m 
+               LEFT JOIN messages last_read_m ON last_read_m.id = cp.last_read_message_id
                 WHERE m.chat_id = c.id 
-                  AND (cp.last_read_message_id IS NULL OR m.id > cp.last_read_message_id)
-            ) AS unreadCount,
+                  AND m.sender_id != :userId
+                  AND (
+                      cp.last_read_message_id IS NULL 
+                      OR m.created_at > last_read_m.created_at
+                  )
+            )  AS unreadCount,
             lm.content AS latestMessageContent, 
             lm.type AS latestMessageType
         FROM chats c
