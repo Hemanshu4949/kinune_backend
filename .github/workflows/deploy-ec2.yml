@@ -28,6 +28,9 @@ jobs:
           printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
+          # Clean only leftover tarballs & unused build cache; preserve current running image as fallback
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "${EC2_USER}@${EC2_HOST}" "rm -f /tmp/*.tar.gz ~/kizuna-deploy/*.tar.gz && docker builder prune -af || true; docker image inspect kizuna-backend:latest >/dev/null 2>&1 && docker tag kizuna-backend:latest kizuna-backend:previous || true"
+
           # Stream image directly into Docker on EC2 (avoids scp/drone-scp and /tmp disk bloat)
           docker save kizuna-backend:latest | gzip | ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=no "${EC2_USER}@${EC2_HOST}" "gunzip | docker load"
 
@@ -51,16 +54,55 @@ jobs:
             printf '%s\n' "$ENV_FILE_CONTENT" > .env
             chmod 600 .env
 
-            # Replace running container
-            docker stop kizuna-backend || true
-            docker rm kizuna-backend || true
+            # Keep previous container for automatic rollback if the new one fails
+            docker rm -f kizuna-backend-old >/dev/null 2>&1 || true
+            if docker container inspect kizuna-backend >/dev/null 2>&1; then
+              docker stop kizuna-backend
+              docker rename kizuna-backend kizuna-backend-old
+            fi
 
-            docker run -d \
+            # Start new container
+            if ! docker run -d \
               --name kizuna-backend \
               --restart unless-stopped \
               -p 8080:8080 \
               --env-file .env \
-              kizuna-backend:latest
+              kizuna-backend:latest; then
+              echo "New container failed to start! Rolling back..."
+              docker rm -f kizuna-backend >/dev/null 2>&1 || true
+              if docker container inspect kizuna-backend-old >/dev/null 2>&1; then
+                docker rename kizuna-backend-old kizuna-backend
+                docker start kizuna-backend
+              fi
+              exit 1
+            fi
 
-            # Clean up old unused images
+            # Verify new container stays running (does not crash loop immediately)
+            HEALTHY=true
+            for i in 1 2 3 4 5 6; do
+              sleep 5
+              STATUS=$(docker inspect -f '{{.State.Status}}' kizuna-backend 2>/dev/null || echo "missing")
+              RESTARTS=$(docker inspect -f '{{.RestartCount}}' kizuna-backend 2>/dev/null || echo "1")
+              if [ "$STATUS" != "running" ] || [ "$RESTARTS" -gt 0 ]; then
+                HEALTHY=false
+                break
+              fi
+            done
+
+            if [ "$HEALTHY" != "true" ]; then
+              echo "New container crashed after startup! Logs:"
+              docker logs --tail 50 kizuna-backend || true
+              echo "Rolling back to previous stable container..."
+              docker rm -f kizuna-backend >/dev/null 2>&1 || true
+              if docker container inspect kizuna-backend-old >/dev/null 2>&1; then
+                docker rename kizuna-backend-old kizuna-backend
+                docker start kizuna-backend
+              fi
+              exit 1
+            fi
+
+            # New container is stable: remove old container and clean dangling layers (keep kizuna-backend:previous)
+            docker rm -f kizuna-backend-old >/dev/null 2>&1 || true
+            rm -f /tmp/*.tar.gz ~/kizuna-deploy/*.tar.gz
             docker image prune -f
+            docker builder prune -af || true
