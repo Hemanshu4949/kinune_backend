@@ -26,7 +26,7 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           source: "kizuna-backend.tar.gz"
-          target: "~/kizuna-deploy"
+          target: "/tmp"
 
       - name: Deploy and restart container on EC2
         uses: appleboy/ssh-action@v1.0.3
@@ -46,9 +46,9 @@ jobs:
             printf '%s\n' "$ENV_FILE_CONTENT" > .env
             chmod 600 .env
 
-            # Load new image
-            docker load < kizuna-backend.tar.gz
-            rm -f kizuna-backend.tar.gz
+            # Load new image from /tmp
+            docker load < /tmp/kizuna-backend.tar.gz
+            rm -f /tmp/kizuna-backend.tar.gz
 
             # Replace running container
             docker stop kizuna-backend || true
