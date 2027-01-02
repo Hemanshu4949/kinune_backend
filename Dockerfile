@@ -1,23 +1,25 @@
-FROM eclipse-temurin:17-jdk-alpine
+# Stage 1: Build executable JAR
+FROM eclipse-temurin:17-jdk-alpine AS builder
 
 WORKDIR /app
 
-# Copy Gradle wrapper and configuration files
 COPY gradlew .
 COPY gradle/ gradle/
 COPY build.gradle.kts settings.gradle ./
 
-# Ensure execution permissions on the Gradle wrapper
 RUN chmod +x gradlew
 
-# Copy application source code
 COPY src/ src/
 
-# Build the application executable during Render's build phase
-RUN ./gradlew build -x test
+RUN ./gradlew bootJar -x test --no-daemon
 
-# Document the default network port
+# Stage 2: Minimal JRE runtime image (no JDK, no Gradle cache, no source code)
+FROM eclipse-temurin:17-jre-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/build/libs/app.jar app.jar
+
 EXPOSE 8080
 
-# Execute with constrained JVM memory limits to prevent OOM on Render free tier (512MB RAM)
-CMD ["sh", "-c", "java -Xmx300m -XX:+UseContainerSupport -jar build/libs/*.jar"]
+CMD ["sh", "-c", "java -Xmx300m -XX:+UseContainerSupport -jar app.jar"]
